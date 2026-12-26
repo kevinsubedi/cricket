@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Live Cricket</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1920px;height:1080px;overflow:hidden;color:#fff;font:30px -apple-system,"Helvetica Neue",Arial,sans-serif;padding:54px 80px;
+background:radial-gradient(900px 700px at 12% 8%,#1fbf8f,transparent 70%),radial-gradient(800px 700px at 92% 20%,#3a6dff,transparent 70%),radial-gradient(900px 600px at 60% 105%,#e0447a,transparent 70%),#06181c}
+.g{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
+border:1px solid rgba(255,255,255,.25);border-radius:40px;box-shadow:inset 0 2px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.15),0 24px 60px rgba(0,0,0,.3);padding:30px 40px}
+h1{font-size:48px;margin-bottom:26px}.dim{opacity:.72;font-size:26px}
+.m{margin-bottom:18px;padding:20px 40px;border-radius:999px;display:flex;justify-content:space-between;gap:30px;transition:transform .15s}
+.m.on{background:rgba(255,255,255,.92);color:#071a20;transform:scale(1.015)}
+.score{font-size:120px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:26px;margin-top:26px}.row>div{flex:1;min-width:0}
+table{width:100%;border-collapse:collapse;margin-top:10px}td{padding:10px 0;text-align:right}td:first-child{text-align:left}th{text-align:right;font-weight:400;opacity:.65;font-size:24px}th:first-child{text-align:left}
+.balls{display:flex;gap:14px;margin-top:16px;flex-wrap:wrap}.b{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);font-weight:700}
+.b.W{background:#e5344f}.b.f{background:#2f7bff}.b.s{background:#9b4dff}
+p{margin-top:10px}
+body{width:auto;height:auto;min-height:100vh;overflow:auto;font-size:16px;padding:calc(env(safe-area-inset-top) + 20px) 14px calc(env(safe-area-inset-bottom) + 24px);background-attachment:fixed}
+h1{font-size:26px;margin-bottom:16px}.dim,th{font-size:14px}.g{border-radius:24px;padding:16px;margin-bottom:12px;overflow-x:auto}
+.m{border-radius:24px;padding:14px 18px;flex-direction:column;gap:6px}.m.on{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));color:#fff;transform:none}
+.score{font-size:54px}.row{display:block;margin:0}td{padding:8px 0 8px 4px}.balls{gap:8px}.b{width:42px;height:42px}
+button{font:inherit;color:#fff;border-radius:999px;padding:10px 20px;margin-bottom:12px}
+</style></head><body><div id="app"></div><script>
+var WEB='https://site.web.api.espn.com/apis/site/v2/sports/cricket', API='https://site.api.espn.com/apis/site/v2/sports/cricket';
+var app=document.getElementById('app'), list=[], sel=0, open=null, timer, token=0;
+function esc(s){var t=document.createElement('textarea');t.innerHTML=String(s==null?'':s).replace(/<[^>]*>/g,'');return t.value.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function get(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function fromHeader(d){var out=[];(((d.sports||[])[0]||{}).leagues||[]).forEach(function(l){(l.events||[]).forEach(function(e){
+ var f=e.fullStatus||{},ty=f.type||{};
+ out.push({id:e.id,league:l.id,series:l.name,state:ty.state||e.status,status:f.summary||e.summary||ty.detail||'',teams:(e.competitors||[]).map(function(t){return{name:t.displayName||t.name||'',score:t.score||''}})})})});
+ var r={'in':0,pre:1,post:2};return out.sort(function(a,b){return r[a.state]-r[b.state]})}
+function any(urls){return get(urls[0]).catch(function(e){if(urls.length<2)throw e;return any(urls.slice(1))})}
+function parse(d){if(d.sports)return fromHeader(d);var out=[];(d.scores||[]).forEach(function(g){var lg=(g.leagues||[])[0]||{};(g.events||[]).forEach(function(e){
+ var c=(e.competitions||[])[0]||{},st=c.status||e.status||{},ty=st.type||{};
+ out.push({id:e.id,league:lg.id,series:lg.name,state:ty.state,status:st.summary||ty.detail||'',teams:(c.competitors||[]).map(function(t){return{name:(t.team||{}).displayName||'',score:t.score||''}})})})});
+ var r={'in':0,pre:1,post:2};return out.sort(function(a,b){return r[a.state]-r[b.state]})}
+function title(m){return m.teams.map(function(t){return esc(t.name)+' '+esc(t.score)}).join('  v  ')}
+function drawList(){var from=0;
+ app.innerHTML='<h1>Live cricket</h1>'+(list.length?list.map(function(m,i){
+ return '<div class="g m" data-i="'+(from+i)+'"><div>'+title(m)+'<div class="dim">'+esc(m.series)+'</div></div><div class="dim">'+(m.state==='in'?'● Live':esc(m.status))+'</div></div>'}).join(''):'<div class="g">No matches listed right now.</div>')}
+function fail(e){var el=document.getElementById('err')||document.createElement('p');el.id='err';el.className='g dim';
+ el.textContent='Couldn’t reach ESPN ('+(e&&e.message)+', opened via '+location.protocol+'). Retrying.';app.prepend(el)}
+function load(){clearTimeout(timer);var k=++token;
+ var job=open?loadMatch(open,k):any(['https://site.web.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket',WEB+'/scorepanel',API+'/scorepanel']).then(function(d){if(k!==token)return;var id=(list[sel]||{}).id;list=parse(d);
+  var i=list.map(function(m){return m.id}).indexOf(id);sel=i<0?0:i;drawList()});
+ job.catch(function(e){if(k===token)fail(e)}).then(function(){if(k===token)timer=setTimeout(load,open?8000:30000)})}
+function loadMatch(m,k){var q='/'+m.league+'/playbyplay?event='+m.id+'&page=';
+ function page(p){return any([WEB+q+p,API+q+p])}
+ return page(1).then(function(first){var n=(first.commentary||{}).pageCount||1;
+  var pages=[n-2,n-1,n].filter(function(p){return p>0}).map(function(p){return p===1?first:page(p)});
+  return Promise.all(pages)}).then(function(res){if(k!==token)return;var balls=[];
+  res.forEach(function(r){balls=balls.concat((r.commentary||{}).items||[])});
+  balls.sort(function(a,b){return a.sequence-b.sequence});drawMatch(m,balls)})}
+function isOut(b){return !!(b.dismissal&&b.dismissal.dismissal)}
+function mark(b){if(isOut(b))return['W','W'];var v=b.scoreValue||0,d=((b.playType||{}).description||'').toLowerCase();
+ if(d.indexOf('wide')>=0)return[v+'wd',''];if(d.indexOf('no ball')>=0)return[v+'nb',''];
+ if(d.indexOf('bye')>=0)return[v+(d.indexOf('leg')>=0?'lb':'b'),''];return[v===0?'•':v,v===4?'f':v===6?'s':'']}
+function bat(p,label){if(!p||!p.athlete)return'';var r=p.totalRuns||0,f=p.faced||0;
+ return '<tr><td>'+esc(p.athlete.displayName)+' <span class="dim">'+label+'</span></td><td>'+r+'</td><td>'+f+'</td><td>'+(p.fours||0)+'</td><td>'+(p.sixes||0)+'</td><td>'+(f?(r*100/f).toFixed(1):'-')+'</td></tr>'}
+function drawMatch(m,balls){var last=balls[balls.length-1];
+ if(!last){app.innerHTML=back+'<h1>'+title(m)+'</h1><div class="g">'+esc(m.status)+'<p class="dim">No ball-by-ball data for this match yet. Press Back to pick another.</p></div>';return}
+ var inn=last.innings||{},ov=last.over||{},bw=last.bowler||{},inInn=balls.filter(function(b){return (b.innings||{}).number===inn.number});
+ var over=inInn.filter(function(b){return (b.over||{}).number===ov.number}),outs=inInn.filter(isOut),w=outs[outs.length-1];
+ app.innerHTML=back+'<div class="g"><div class="dim">'+title(m)+'</div><div class="score">'+esc((last.team||{}).abbreviation)+' '+(inn.runs||0)+'/'+(inn.wickets||0)+'</div><div>'+esc(ov.overs!=null?ov.overs:ov.actual)+' overs'+(inn.runRate?', run rate '+inn.runRate:'')+(inn.target?', target '+inn.target:'')+'</div><p class="dim">'+esc(m.status)+'</p></div>'+
+ '<div class="row"><div class="g"><table><tr><th>Batters</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+bat(last.batsman,isOut(last)?'out':'faced last ball')+bat(last.otherBatsman,'other end')+'</table></div>'+
+ '<div class="g"><table><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th></tr><tr><td>'+esc((bw.athlete||{}).displayName)+'</td><td>'+(bw.overs||0)+'</td><td>'+(bw.maidens||0)+'</td><td>'+(bw.conceded||0)+'</td><td>'+(bw.wickets||0)+'</td></tr></table></div></div>'+
+ '<div class="row"><div class="g">This over<div class="balls">'+over.map(function(b){var x=mark(b);return '<div class="b '+x[1]+'">'+x[0]+'</div>'}).join('')+'</div></div>'+
+ '<div class="g">Last wicket<p class="dim">'+(w?esc(w.dismissal.text||w.shortText):'None in the recent overs')+'</p></div></div>'+
+ '<div class="row"><div class="g">'+balls.slice(-3).reverse().map(function(b){return '<p class="dim">'+esc((b.over||{}).overs)+'  '+esc(b.shortText)+'</p>'}).join('')+'</div></div>'}
+var back='<button class="g" id="back">‹ Matches</button>';
+app.addEventListener('click',function(e){
+ if(e.target.closest('#back')){open=null;drawList();load();return}
+ var c=e.target.closest('[data-i]');if(c){open=list[c.getAttribute('data-i')];app.innerHTML=back+'<div class="g">Loading match…</div>';scrollTo(0,0);load()}});
+app.innerHTML='<div class="g">Loading matches…</div>';load();
+</script></body></html>
