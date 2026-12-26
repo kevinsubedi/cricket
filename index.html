@@ -18,6 +18,15 @@ h1{font-size:26px;margin-bottom:16px}.dim,th{font-size:14px}.g{border-radius:24p
 .m{border-radius:24px;padding:14px 18px;flex-direction:column;gap:6px}.m.on{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));color:#fff;transform:none}
 .score{font-size:54px}.row{display:block;margin:0}td{padding:8px 0 8px 4px}.balls{gap:8px}.b{width:42px;height:42px}
 button{font:inherit;color:#fff;border-radius:999px;padding:10px 20px;margin-bottom:12px}
+body{background:radial-gradient(600px 420px at 0 0,#12456b,transparent),radial-gradient(500px 500px at 100% 100%,#24305e,transparent),#070d18}
+#app{max-width:640px;margin:auto}h1{font-size:34px;letter-spacing:-.02em}h2{font-size:15px;margin:22px 4px 10px;opacity:.75}
+.g{background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.05));box-shadow:inset 0 1px 1px rgba(255,255,255,.25),0 10px 30px rgba(0,0,0,.25);border-color:rgba(255,255,255,.14)}
+.tabs{display:flex;padding:4px;border-radius:999px}.tabs button{flex:1;margin:0;background:none;border:0}.tabs button.on{background:rgba(255,255,255,.92);color:#07121f;font-weight:600}
+select{width:100%;font:inherit;color:#fff;border-radius:999px;-webkit-appearance:none;appearance:none;padding:12px 18px}option{color:#000}
+.m{display:block}.team{display:flex;align-items:center;gap:12px;padding:6px 0}.nm{flex:1;min-width:0;font-weight:600}
+.logo{position:relative;width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:11px;overflow:hidden}
+.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:3px}
+.st{font-size:13px;opacity:.75;margin-top:6px}.st.live{color:#ff8a93;opacity:1}.score{margin-top:10px;font-size:46px}
 </style></head><body><div id="app"></div><script>
 var WEB='https://site.web.api.espn.com/apis/site/v2/sports/cricket', API='https://site.api.espn.com/apis/site/v2/sports/cricket';
 var app=document.getElementById('app'), list=[], sel=0, open=null, timer, token=0;
@@ -25,22 +34,38 @@ function esc(s){var t=document.createElement('textarea');t.innerHTML=String(s==n
 function get(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
 function fromHeader(d){var out=[];(((d.sports||[])[0]||{}).leagues||[]).forEach(function(l){(l.events||[]).forEach(function(e){
  var f=e.fullStatus||{},ty=f.type||{};
- out.push({id:e.id,league:l.id,series:l.name,state:ty.state||e.status,status:f.summary||e.summary||ty.detail||'',teams:(e.competitors||[]).map(function(t){return{name:t.displayName||t.name||'',score:t.score||''}})})})});
+ out.push({date:e.date,id:e.id,league:l.id,series:l.name,state:ty.state||e.status,status:f.summary||e.summary||ty.detail||'',teams:(e.competitors||[]).map(function(t){return{name:t.displayName||t.name||'',score:t.score||'',logo:t.logo||''}})})})});
  var r={'in':0,pre:1,post:2};return out.sort(function(a,b){return r[a.state]-r[b.state]})}
 function any(urls){return get(urls[0]).catch(function(e){if(urls.length<2)throw e;return any(urls.slice(1))})}
 function parse(d){if(d.sports)return fromHeader(d);var out=[];(d.scores||[]).forEach(function(g){var lg=(g.leagues||[])[0]||{};(g.events||[]).forEach(function(e){
  var c=(e.competitions||[])[0]||{},st=c.status||e.status||{},ty=st.type||{};
- out.push({id:e.id,league:lg.id,series:lg.name,state:ty.state,status:st.summary||ty.detail||'',teams:(c.competitors||[]).map(function(t){return{name:(t.team||{}).displayName||'',score:t.score||''}})})})});
+ out.push({date:e.date,id:e.id,league:lg.id,series:lg.name,state:ty.state,status:st.summary||ty.detail||'',teams:(c.competitors||[]).map(function(t){return{name:(t.team||{}).displayName||'',score:t.score||'',logo:(t.team||{}).logo||(((t.team||{}).logos||[])[0]||{}).href||''}})})})});
  var r={'in':0,pre:1,post:2};return out.sort(function(a,b){return r[a.state]-r[b.state]})}
+var tab='in', series='';
+function logo(t){var i=esc((t.name||'?').split(' ').map(function(w){return w[0]}).join('').slice(0,3));
+ return '<span class="logo">'+i+(t.logo?'<img alt="" src="'+String(t.logo).replace(/"/g,'%22')+'" onerror="this.remove()">':'')+'</span>'}
+function teams(m){return m.teams.map(function(t){return '<div class="team">'+logo(t)+'<span class="nm">'+esc(t.name)+'</span><b>'+esc(t.score)+'</b></div>'}).join('')}
 function title(m){return m.teams.map(function(t){return esc(t.name)+' '+esc(t.score)}).join('  v  ')}
-function drawList(){var from=0;
- app.innerHTML='<h1>Live cricket</h1>'+(list.length?list.map(function(m,i){
- return '<div class="g m" data-i="'+(from+i)+'"><div>'+title(m)+'<div class="dim">'+esc(m.series)+'</div></div><div class="dim">'+(m.state==='in'?'● Live':esc(m.status))+'</div></div>'}).join(''):'<div class="g">No matches listed right now.</div>')}
+function drawList(){
+ var names=list.map(function(m){return m.series||'Other'}).filter(function(n,i,x){return x.indexOf(n)===i}).sort();
+ if(names.indexOf(series)<0)series='';
+ var groups={};list.forEach(function(m,i){var n=m.series||'Other';if(m.state!==tab||(series&&n!==series))return;(groups[n]=groups[n]||[]).push(i)});
+ var h='<h1>Cricket</h1><div class="tabs g">'+[['in','Live'],['pre','Upcoming'],['post','Results']].map(function(t){
+  return '<button data-tab="'+t[0]+'"'+(tab===t[0]?' class="on"':'')+'>'+t[1]+' '+list.filter(function(m){return m.state===t[0]}).length+'</button>'}).join('')+'</div>'+
+  '<select class="g" aria-label="Series"><option value="">All series</option>'+names.map(function(n){var v=esc(n).replace(/"/g,'&quot;');return '<option value="'+v+'"'+(n===series?' selected':'')+'>'+v+'</option>'}).join('')+'</select>';
+ Object.keys(groups).forEach(function(n){h+='<h2>'+esc(n)+'</h2>'+groups[n].map(function(i){var m=list[i];
+  var when=m.state==='pre'&&m.date?new Date(m.date).toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+  return '<div class="g m" data-i="'+i+'">'+teams(m)+'<div class="st'+(m.state==='in'?' live':'')+'">'+esc(when||m.status||'Live')+'</div></div>'}).join('')});
+ if(!Object.keys(groups).length)h+='<div class="g">No matches in this tab right now.</div>';
+ app.innerHTML=h}
 function fail(e){var el=document.getElementById('err')||document.createElement('p');el.id='err';el.className='g dim';
  el.textContent='Couldn’t reach ESPN ('+(e&&e.message)+', opened via '+location.protocol+'). Retrying.';app.prepend(el)}
 function load(){clearTimeout(timer);var k=++token;
- var job=open?loadMatch(open,k):any(['https://site.web.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket',WEB+'/scorepanel',API+'/scorepanel']).then(function(d){if(k!==token)return;var id=(list[sel]||{}).id;list=parse(d);
-  var i=list.map(function(m){return m.id}).indexOf(id);sel=i<0?0:i;drawList()});
+ var job=open?loadMatch(open,k):Promise.allSettled([get('https://site.web.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket'),any([WEB+'/scorepanel',API+'/scorepanel'])]).then(function(res){
+  if(k!==token)return;var seen={},all=[];
+  res.forEach(function(r){if(r.status==='fulfilled')parse(r.value).forEach(function(m){if(!seen[m.id]){seen[m.id]=1;all.push(m)}})});
+  if(!res.some(function(r){return r.status==='fulfilled'}))throw res[0].reason;
+  list=all;if((document.activeElement||{}).tagName!=='SELECT')drawList()});
  job.catch(function(e){if(k===token)fail(e)}).then(function(){if(k===token)timer=setTimeout(load,open?8000:30000)})}
 function loadMatch(m,k){var q='/'+m.league+'/playbyplay?event='+m.id+'&page=';
  function page(p){return any([WEB+q+p,API+q+p])}
@@ -59,15 +84,17 @@ function drawMatch(m,balls){var last=balls[balls.length-1];
  if(!last){app.innerHTML=back+'<h1>'+title(m)+'</h1><div class="g">'+esc(m.status)+'<p class="dim">No ball-by-ball data for this match yet. Press Back to pick another.</p></div>';return}
  var inn=last.innings||{},ov=last.over||{},bw=last.bowler||{},inInn=balls.filter(function(b){return (b.innings||{}).number===inn.number});
  var over=inInn.filter(function(b){return (b.over||{}).number===ov.number}),outs=inInn.filter(isOut),w=outs[outs.length-1];
- app.innerHTML=back+'<div class="g"><div class="dim">'+title(m)+'</div><div class="score">'+esc((last.team||{}).abbreviation)+' '+(inn.runs||0)+'/'+(inn.wickets||0)+'</div><div>'+esc(ov.overs!=null?ov.overs:ov.actual)+' overs'+(inn.runRate?', run rate '+inn.runRate:'')+(inn.target?', target '+inn.target:'')+'</div><p class="dim">'+esc(m.status)+'</p></div>'+
+ app.innerHTML=back+'<div class="g">'+teams(m)+'<div class="score">'+esc((last.team||{}).abbreviation)+' '+(inn.runs||0)+'/'+(inn.wickets||0)+'</div><div>'+esc(ov.overs!=null?ov.overs:ov.actual)+' overs'+(inn.runRate?', run rate '+inn.runRate:'')+(inn.target?', target '+inn.target:'')+'</div><p class="dim">'+esc(m.status)+'</p></div>'+
  '<div class="row"><div class="g"><table><tr><th>Batters</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+bat(last.batsman,isOut(last)?'out':'faced last ball')+bat(last.otherBatsman,'other end')+'</table></div>'+
  '<div class="g"><table><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th></tr><tr><td>'+esc((bw.athlete||{}).displayName)+'</td><td>'+(bw.overs||0)+'</td><td>'+(bw.maidens||0)+'</td><td>'+(bw.conceded||0)+'</td><td>'+(bw.wickets||0)+'</td></tr></table></div></div>'+
  '<div class="row"><div class="g">This over<div class="balls">'+over.map(function(b){var x=mark(b);return '<div class="b '+x[1]+'">'+x[0]+'</div>'}).join('')+'</div></div>'+
  '<div class="g">Last wicket<p class="dim">'+(w?esc(w.dismissal.text||w.shortText):'None in the recent overs')+'</p></div></div>'+
  '<div class="row"><div class="g">'+balls.slice(-3).reverse().map(function(b){return '<p class="dim">'+esc((b.over||{}).overs)+'  '+esc(b.shortText)+'</p>'}).join('')+'</div></div>'}
 var back='<button class="g" id="back">‹ Matches</button>';
+app.addEventListener('change',function(e){if(e.target.tagName==='SELECT'){series=e.target.value;e.target.blur();drawList()}});
 app.addEventListener('click',function(e){
  if(e.target.closest('#back')){open=null;drawList();load();return}
+ var t=e.target.closest('[data-tab]');if(t){tab=t.getAttribute('data-tab');drawList();return}
  var c=e.target.closest('[data-i]');if(c){open=list[c.getAttribute('data-i')];app.innerHTML=back+'<div class="g">Loading match…</div>';scrollTo(0,0);load()}});
 app.innerHTML='<div class="g">Loading matches…</div>';load();
 </script></body></html>
